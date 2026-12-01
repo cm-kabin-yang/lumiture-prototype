@@ -4304,8 +4304,10 @@ function p2Disabled(card,o){
   if(o.k==='spend')return null;
   /* A9：帶 Go to Authorization 連結，tooltip 放不了連結 → 這則留在選單底部寫一次；停用選項的 tooltip 寫短版（設計端暫擬，11/23 Kabin 照推薦） */
   if(!S._p2Monitor)return {why:'Grant Cloud Monitoring read-only access to split by usage.',link:'Go to Authorization',tip:'Not available. Grant Cloud Monitoring read-only access first.',bottom:true};
+  /* 12/01 跟 RD 討論後改：Model A／B 一律可選，不因 Step 1 沒有有效 Kubernetes 條件而停用。
+     選了之後按 Recalculate，後端回傳每個 value 能不能分；全部都不能分才出現錯誤（#12-14）。舊的停用做法只留給已不採用的對照情境 p2-non-k8s */
   const st=p2StepOneStatus(card);
-  if(st!=='ok')return {why:st==='and'?P2_WHY_AND:P2_WHY_NONE};
+  if(st!=='ok'&&S._p2DisableNoK8s)return {why:st==='and'?P2_WHY_AND:P2_WHY_NONE};
   if(S._p2NoRequest&&!o.noReq)return {why:"The workloads in this card don't have reserved CPU and memory (requests) set. Use Consumption Share instead.",tbd:true}; // ⚠ 設計端暫擬：觸發條件與文案 11/03 會議沒談到，維持待確認
   return null;
 }
@@ -4515,7 +4517,7 @@ v9UpdAll=function(cid){
     const tn=[...el.querySelectorAll('.ac-total .ac-total-n')].pop();if(tn&&info.matched)tn.textContent=p2Full(total);
     /* 文案表 E1／E2：要分的錢怎麼來的（取代原本三則 info）。有幾天沒分、或整筆沒分時也照樣顯示 */
     if(info.movedTotal>0){const d=document.createElement('div');d.className='p2-cost-line';
-      d.innerHTML=`Cost to split: ${p2Full(total)} = ${p2Full(info.matched)} matched by this card + ${p2Full(info.movedTotal)} GKE cost from Step 1 <span class="p2-cost-gke" tabindex="0" data-tip="${p2Full(info.movedTotal)} that your value cards assigned in Step 1 is split again here. ${label} splits the whole cluster by CPU and memory. In Step 3 this amount shows under Allocated, not Direct.">Learn More</span>`; // 11/25 Kabin：算式後的 i 改成 Learn More
+      d.innerHTML=`Cost to split = cost matched by this card + GKE cost from Step 1 <span class="p2-cost-gke" tabindex="0" data-tip="GKE cost that your value cards assigned in Step 1 is split again here. ${label} splits the whole cluster by CPU and memory. In Step 3 this cost shows under Allocated, not Direct.">Learn More</span>`; // 11/25 Kabin：算式後的 i 改成 Learn More；12/01 跟 RD 討論後只秀算法、不秀金額（後端拆不出 Step 1 移過來的金額）
       el.querySelector('.ac-total')?.after(d)}
     /* 文案表 F6／F7：org 還沒有容器用量（中性資訊樣式，可以存） */
     if(S._p2OrgNoUsage){const d=document.createElement('div');d.className='ac-alert neutral p2-orgnouse';
@@ -4729,7 +4731,7 @@ window.DEMO_SCENARIOS.push(
   {id:'p2-no-monitor',tab:'p2',group:'已不採用（留著對照）',label:'停用：還沒給 Cloud Monitoring 權限',icon:'lock',tip:'11/25 Kabin：PRD 11/25 版沒有這個停用原因（可選前提只看有效的 Kubernetes 條件，沒有用量資料不停用），已不採用。原說明：PRD 停用原因之一。除了 Spend 都停用。這一則要帶 Go to Authorization 連結（連到 Organization Settings v4），tooltip 放不了連結，所以留在選單底部寫一次；停用選項的 tooltip 寫短版。'},
   {id:'p2-non-gcp',  tab:'p2',group:'Step 2・分攤依據選單',label:'不擋：allocation card 抓到 AWS 成本',icon:'cloud',tip:'11/03 RD 會議：只要 Step 1 有 GKE 條件就能選 Model A、B；allocation card 抓到什麼（AWS、Azure、非 Kubernetes）都不擋，整包照各 value 的 GKE 用量分。使用者是專業的人，不做防呆。PRD〈可選的前提〉〈開放設計〉11/27 版已同步（PRD 寫的是「有效的 Kubernetes 條件」）。'},
   {id:'p2-no-request',tab:'p2',group:'已不採用（留著對照）',label:'停用：workload 沒設預留量（11/20 PRD：沒有用量資料不停用）',icon:'event_busy',tip:'11/02 顧問會議：Model B 只看實際用量，不需要預留量資料；客戶的程式沒設預留量時，Capacity Share 算不出來，只剩 Consumption Share。11/03 會議沒談到，觸發條件與文案仍是設計端暫擬。'},
-  {id:'p2-non-k8s',   tab:'p2',group:'Step 2・分攤依據選單',label:'停用：Step 1 沒有任何 Kubernetes 條件',icon:'block',tip:'11/20 會議：Step 1 完全沒有 Kubernetes 條件時只能選 Spend。看的是條件選項，不看資料：選了但當期用量 0 照樣可以選。PRD〈可選的前提〉11/27 版已同步。11/23：停用原因改成滑過（或鍵盤移到）選項才出現的 tooltip，選單底部那句拿掉。'},
+  {id:'p2-non-k8s',   tab:'p2',group:'已不採用（留著對照）',label:'對照：Step 1 沒有任何 Kubernetes 條件時停用 Model A／B（12/01 改成一律可選）',icon:'block',tip:'12/01 跟 RD 討論後改：選單不停用，選了按 Recalculate 後全部 value 都不能分才出現錯誤（見「Step 1 已經沒有 Kubernetes 條件」情境）。以下是舊做法說明：11/20 會議：Step 1 完全沒有 Kubernetes 條件時只能選 Spend。看的是條件選項，不看資料：選了但當期用量 0 照樣可以選。PRD〈可選的前提〉11/27 版已同步。11/23：停用原因改成滑過（或鍵盤移到）選項才出現的 tooltip，選單底部那句拿掉。'},
   {id:'p2-no-k8s',tab:'p2',group:'Step 2・照 Capacity Share 分',label:'Step 1 已經沒有 Kubernetes 條件：維持原依據、顯示錯誤（不自動切換）',icon:'error',tip:'11/25 Kabin：卡片原本選 Capacity Share，回 Step 1 把 Kubernetes 條件刪光（設計端定義，待 PM 確認）。不幫使用者自動換成 Spend，維持原依據，跟「所有 value 都停用」同一個錯誤畫面：下拉紅框、紅底 Alert（說明句寫原因）、Next 停用，按 Switch to Spend 一鍵換。'},
   {id:'p2-auto-spend',tab:'p2',group:'已不採用（留著對照）',label:'對照：自動切回 Spend＋toast（11/25 改成不自動切換）',icon:'undo',tip:'11/25 前的做法，留著對照。後端沒有記前一次的依據，加上 toast 5 秒就消失、使用者可能在不知情下用 Spend 存檔，Kabin 決定併進錯誤畫面。原說明：11/23 Kabin 照推薦、晚上改 toast：卡片原本選 Capacity Share，但 Step 1 已經沒有任何有效 Kubernetes 條件，進到 Step 2 時自動改成 Spend，同時在左下角跳一則 info toast（只跳一次，沒有常駐提示）。從 Step 1 刪完條件直接點 stepper 的 Step 3 也會跳。'},
   {id:'p2-max',       tab:'p2',group:'Step 2・照 Capacity Share 分',label:'照 Capacity Share（Model A）分 shared-gke',icon:'call_split',tip:'Backend 的 CPU、記憶體加權後 USD 30（預留 30、用 18，取大）、Frontend USD 14（預留 10、用 14），88K（共用 48K＋Step 1 的 GKE 成本 40K）依 30:14 分。加權＝資源量 × 單價（11/03 顧問 Excel），Share 滑過看兩個金額；單價取自帳單（PRD〈分攤依據定義〉11/27 版已寫）。Backend 的 Cloud SQL 20K 不在 GKE，不算進比例，表格下方寫出金額。對照 Spend 是 50:10。'},
@@ -4769,7 +4771,7 @@ window.DEMO_SCENARIOS.push(
     const C=V9_CARDS;const A=(r,k)=>Object.assign(C.alloc(r),{basis:k||'max'});
     const P2_BACKEND_NOK8S={name:'Backend',cspBlocks:[{csp:'GCP',conds:[{f:'labels',k:'team',o:'is',v:'backend',c:''}]}]}; // 回 Step 1 刪掉 Kubernetes 條件後的 Backend
     const P2_SEARCH_AND={name:'Search',cspBlocks:[{csp:'GCP',conds:[{f:'labels',k:'k8s-namespace',o:'is',v:'search',c:''},{f:'service_description',o:'is',v:'Vertex AI',c:'AND'}]}]};
-    S._p3Preview=name.startsWith('p2-p3-');S._p2Monitor=name!=='p2-no-monitor';S._p2NoRequest=name==='p2-no-request';S._p2Fresh=name==='p2-fresh-upd'?'updating':name==='p2-fresh-stale'?'stale':'ok';S._p2ShowStamp=name.startsWith('p2-fresh');S._p2AutoSpendOn=name==='p2-auto-spend';S._p2KeepDirect=name==='p2-max-keep';S._p2AndValid=name!=='p2-max-and';S._p2DayDetail=name==='p2-miss-days-detail';S._p2OrgNoUsage=name==='p2-org-nousage';S._p2MissDays=name.startsWith('p2-miss-days')?2:0;
+    S._p3Preview=name.startsWith('p2-p3-');S._p2Monitor=name!=='p2-no-monitor';S._p2NoRequest=name==='p2-no-request';S._p2DisableNoK8s=name==='p2-non-k8s';S._p2Fresh=name==='p2-fresh-upd'?'updating':name==='p2-fresh-stale'?'stale':'ok';S._p2ShowStamp=name.startsWith('p2-fresh');S._p2AutoSpendOn=name==='p2-auto-spend';S._p2KeepDirect=name==='p2-max-keep';S._p2AndValid=name!=='p2-max-and';S._p2DayDetail=name==='p2-miss-days-detail';S._p2OrgNoUsage=name==='p2-org-nousage';S._p2MissDays=name.startsWith('p2-miss-days')?2:0;
     const _lay=/^p2-max-none-([a-d])$/.exec(name);S._p2ErrLay=_lay?_lay[1]:'c';if(_lay)name='p2-max-none'; // 排版方案：同一份資料，只換旗標
     const P={
       'p2-menu':{values:[C.backend,C.frontend,A(null,'spend')],open:true},
