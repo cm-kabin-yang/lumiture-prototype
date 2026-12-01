@@ -2922,7 +2922,10 @@ function v10UpdRecalcBtn(cid){
 function v9ReAddRecip(acid,name,cid){const ac=document.querySelector(`[data-acid=${acid}]`);if(!ac)return;S._isDirty=true;v9AcSetExcl(ac,v9AcExcl(ac).filter(n=>n!==name));ac.dataset.flash=name;v9Sched(cid)}
 /* 依「Last 30 days」金額由大到小排，同額照 value card 順序；名單或順序變了才重畫 */
 function v9SyncAutoRows(el,recips,info,cid){
-  const by=info.byRecip||{};const order=recips.map((n,i)=>[n,i]).sort((a,b)=>(by[b[0]]||0)-(by[a[0]]||0)||a[1]-b[1]).map(x=>x[0]);
+  const by=info.byRecip||{};
+  /* P2 12/01 Kabin（RD 討論時提到）：Model A／B 時停用的 value 排到最下面，其餘照金額 */
+  const dis=n=>{if(typeof p2StatusOf!=='function')return 0;const cards=v9ReadCards(cid);const c=cards.find(x=>x.el===el);const usage=c&&(c.basis||'spend')!=='spend'&&(!c.method||c.method==='prop');return usage&&p2StatusOf(cards,n)!=='ok'?1:0};
+  const order=recips.map((n,i)=>[n,i,dis(n)]).sort((a,b)=>a[2]-b[2]||(by[b[0]]||0)-(by[a[0]]||0)||a[1]-b[1]).map(x=>x[0]);
   const wrap=el.querySelector('.ac-rows');const cur=[...wrap.querySelectorAll('.ac-row')].map(r=>r.dataset.name);
   const flash=el.dataset.flash;delete el.dataset.flash;
   if(!order.length){const msg=v9ValueNames(cid).length?'No value in this list. Use Add Value to add one back.':'Add a value card in Step 1 first. Its value shows up here.';if(wrap.textContent.trim()!==msg)wrap.innerHTML=`<div class="ac-rows-empty">${msg}</div>`;return}
@@ -4166,7 +4169,7 @@ const P2_SPLIT_DESC={ // 文案表 A5／A6：下拉正下方的說明句
   usage:"Splits the whole GKE cluster cost, including GKE cost from Step 1. Each value's share follows the CPU and memory it actually uses.",
 };
 /* 文案表 D5：Step 3 分到 0 的說明。AND 那種是設計端補的（同 D2 的說法），文案表只寫了沒有 Kubernetes 條件的那句 */
-const p2ZeroLine=n=>`${n} gets ${S._currency} 0. Its value card ${p2StatusOf(S._p2CopyCards||[],n)==='and'?'combines Kubernetes with other conditions using AND':'has no Kubernetes condition'}.`;
+const p2ZeroLine=n=>`${n} gets ${S._currency} 0. Its value card ${p2StatusOf(S._p2CopyCards||[],n)==='and'?'combines Kubernetes with other conditions using AND':'has no valid Kubernetes condition'}.`;
 P2_BASIS.filter(o=>o.k!=='spend').forEach(o=>{
   V9_BASIS_COPY[o.k]={
     meta:`Split by ${o.label}`,
@@ -4483,7 +4486,7 @@ v9UpdAll=function(cid){
          附兩個出路（Edit value cards、Switch to Spend）；各列的停用提示收掉；Next 與 Step 3 停用並掛 tooltip；仍然不能存。
          11/25 起 Step 1 完全沒有有效條件也走這裡（不再自動切回 Spend），說明句依原因換字 */
       const allDis=usage&&disRows.length>0&&disRows.length===el.querySelectorAll('.ac-row').length;
-      if(!allDis)disRows.forEach(([r,n,st])=>r.querySelector('.ac-row-main').insertAdjacentHTML('afterend',`<div class="p2-dis-hint"><span>${n} gets ${S._currency} 0. ${st==='and'?'Its value card combines Kubernetes with other conditions using AND.':'Its value card has no Kubernetes condition.'} ${p2Link('Edit value card',`p2EditVc('${pf}','${n.replace(/'/g,"\\'")}')`)}</span></div>`));
+      if(!allDis)disRows.forEach(([r,n,st])=>r.querySelector('.ac-row-main').insertAdjacentHTML('afterend',`<div class="p2-dis-hint"><span>${n} gets ${S._currency} 0. ${st==='and'?'Its value card combines Kubernetes with other conditions using AND.':'Its value card has no valid Kubernetes condition.'} ${p2Link('Edit value card',`p2EditVc('${pf}','${n.replace(/'/g,"\\'")}')`)}</span></div>`));
       v10CardMsg(el,'.ac-addrow','p2-emsg-none',''); // 舊位置（Add Value 下方）拿掉
       el.querySelector('.p2-emsg-all')?.remove();
       const bb=el.querySelector('.p2-basis-btn');if(bb){bb.classList.toggle('is-err',allDis);if(allDis)bb.setAttribute('aria-invalid','true');else bb.removeAttribute('aria-invalid')}
@@ -4491,12 +4494,12 @@ v9UpdAll=function(cid){
         /* 11/23 排版方案比較（S._p2ErrLay；11/23 晚 Kabin 選定 c 當預設，a／b／d 留在 Demo「已不採用」對照）。⚠ 設計端暫擬：a～d 的句子為了把出路寫進句內有改寫
            a 句內連結、b 欄位下只寫原因＋出路放 Not split 列、c CMDS Alert（Large_BG／Error）帶按鈕、d 只留一個連結（另一個出路就是上面的下拉） */
         const lay=S._p2ErrLay||'c';const lkE=p2Link('Edit value cards',`p2EditVc('${pf}')`);const swJs=`p2SetBasis(this.closest('.vc.ac'),'spend')`;
-        if(lay==='a')e.innerHTML=`<span>No value below can get a share by ${label}. Each one needs a Kubernetes condition in Step 1. ${lkE} or ${p2Link('switch to Spend',swJs)}.</span>`;
+        if(lay==='a')e.innerHTML=`<span>No value below can get a share by ${label}. Only values with a valid Kubernetes condition in Step 1 can get a share. ${lkE} or ${p2Link('switch to Spend',swJs)}.</span>`;
         else if(lay==='b')e.innerHTML=`<span>No value below can get a share by ${label}.</span>`;
         else if(lay==='d')e.innerHTML=`<span>No value below can get a share by ${label}. ${lkE} to add a Kubernetes condition, or choose another option here.</span>`;
         else if(lay==='c'){e.classList.add('p2-err-alert');
-          e.innerHTML=`<span class="material-symbols-outlined" aria-hidden="true">error</span><div class="p2-err-alert-b"><div class="p2-err-alert-t">No value below can get a share by ${label}</div><div class="p2-err-alert-d">${'Each one needs a Kubernetes condition in Step 1.' /* 12/01 跟 RD 討論：後端只回哪個 value 無效、不分原因，說明句統一成一句 */}</div></div><div class="p2-err-alert-acts"><button type="button" class="btn btn-o" onclick="p2EditVc('${pf}')">Edit value cards</button><button type="button" class="p2-err-alert-tx" onclick="${swJs}">Switch to Spend</button></div>`}
-        else e.innerHTML=`<span>No value below can get a share by ${label}. Each one needs a Kubernetes condition in Step 1.</span><span class="p2-emsg-acts">${lkE}${p2Link('Switch to Spend',swJs)}</span>`;
+          e.innerHTML=`<span class="material-symbols-outlined" aria-hidden="true">error</span><div class="p2-err-alert-b"><div class="p2-err-alert-t">No value below can get a share by ${label}</div><div class="p2-err-alert-d">${'Only values with a valid Kubernetes condition in Step 1 can get a share.' /* 12/01 跟 RD 討論：後端只回哪個 value 無效、不分原因，說明句統一成一句 */}</div></div><div class="p2-err-alert-acts"><button type="button" class="btn btn-o" onclick="p2EditVc('${pf}')">Edit value cards</button><button type="button" class="p2-err-alert-tx" onclick="${swJs}">Switch to Spend</button></div>`}
+        else e.innerHTML=`<span>No value below can get a share by ${label}. Only values with a valid Kubernetes condition in Step 1 can get a share.</span><span class="p2-emsg-acts">${lkE}${p2Link('Switch to Spend',swJs)}</span>`;
         if(lay)e.classList.add('is-'+lay);
         (lay==='c'&&sd?sd:head).after(e);bb?.setAttribute('aria-describedby',e.id);
         if(bb&&'abd'.includes(lay)&&lay){const al=()=>{const x=bb.getBoundingClientRect().left-head.getBoundingClientRect().left;if(x>0)e.style.paddingLeft=x+'px'};al();requestAnimationFrame(al)}} // 錯誤字對齊下拉左緣（10/30 Kabin：錯誤字放在相關控制項正下方）
@@ -4506,7 +4509,7 @@ v9UpdAll=function(cid){
     }
     /* 數字：過期或重算中保留上一次的畫面（Phase 1 同樣不動數字） */
     if(el.classList.contains('ac-stale')||el.classList.contains('ac-recalc'))return;
-    el.querySelectorAll('.p2-ns-row,.p2-cost-line,.p2-orgnouse,.p2-nousage,.p2-moved').forEach(x=>x.remove());
+    el.querySelectorAll('.p2-ns-row,.p2-cost-line,.p2-cost-eq,.p2-orgnouse,.p2-nousage,.p2-moved').forEach(x=>x.remove());
     if(!info.basisKind||el.classList.contains('ac-blank'))return;
     const allDis=el.classList.contains('p2-all-dis');
     // 各列與 Total 寫全額；Total＝各列加總（含 Not split yet 列）＝卡片抓到的＋Step 1 搬進來的 GKE 成本
@@ -4516,9 +4519,9 @@ v9UpdAll=function(cid){
       if(allDis&&S._p2ErrLay==='b'){const pf2=v10Pfx(cid);ns.classList.add('has-hint');ns.insertAdjacentHTML('beforeend',`<div class="p2-dis-hint"><span>Each value needs a Kubernetes condition in Step 1. ${p2Link('Edit value cards',`p2EditVc('${pf2}')`)} or ${p2Link('switch to Spend',`p2SetBasis(this.closest('.vc.ac'),'spend')`)}.</span></div>`)}}
     const tn=[...el.querySelectorAll('.ac-total .ac-total-n')].pop();if(tn&&info.matched)tn.textContent=p2Full(total);
     /* 文案表 E1／E2：要分的錢怎麼來的（取代原本三則 info）。有幾天沒分、或整筆沒分時也照樣顯示 */
-    if(info.movedTotal>0){const d=document.createElement('div');d.className='p2-cost-line';
-      d.innerHTML=`Cost to split = cost matched by this card + GKE cost from Step 1 <span class="p2-cost-gke" tabindex="0" data-tip="GKE cost that your value cards assigned in Step 1 is split again here. ${label} splits the whole cluster by CPU and memory. In Step 3 this cost shows under Allocated, not Direct.">Learn More</span>`; // 11/25 Kabin：算式後的 i 改成 Learn More；12/01 跟 RD 討論後只秀算法、不秀金額（後端拆不出 Step 1 移過來的金額）
-      el.querySelector('.ac-total')?.after(d)}
+    if(info.movedTotal>0){const d=document.createElement('span');d.className='p2-cost-eq';
+      d.innerHTML=` = cost matched by this card + GKE cost from Step 1 <span class="p2-cost-gke" tabindex="0" data-tip="GKE cost that your value cards assigned in Step 1 is split again here. ${label} splits the whole cluster by CPU and memory. In Step 3 this cost shows under Allocated, not Direct.">Learn More</span>`; // 11/25 Kabin：算式後的 i 改成 Learn More；12/01 跟 RD 討論後只秀算法、不秀金額（後端拆不出 Step 1 移過來的金額）
+      el.querySelector('.ac-total .ac-total-l')?.append(d)} // 12/01 Kabin：算式併進 Total 列，緊接 (last 30 days)，不再放在表格下方
     /* 文案表 F6／F7：org 還沒有容器用量（中性資訊樣式，可以存） */
     if(S._p2OrgNoUsage){const d=document.createElement('div');d.className='ac-alert neutral p2-orgnouse';
       d.innerHTML=`<span class="material-symbols-outlined" aria-hidden="true">info</span><div>No container usage data yet, so nothing is split. You can still save this tag.<span class="info-tip" tabindex="0" data-tip="Splitting starts from the first day usage data is collected. Earlier days stay Untagged."><span class="material-symbols-outlined">info</span></span></div>`;
@@ -4713,6 +4716,7 @@ function p3OpenMenu(btn){
 .vc.ac .ac-tbl .p2-ns-row .ac-name,.vc.ac .ac-tbl .p2-ns-row .ac-w,.vc.ac .ac-tbl .p2-ns-row .ac-amt{color:var(--lt-color-text-secondary)}
 .p2-ns-l{text-decoration:underline dotted var(--lt-grey-400);text-underline-offset:3px;cursor:help}
 /* E1 算式 */
+.p2-cost-eq{font:var(--lt-type-caption);font-weight:400;color:var(--lt-color-text-secondary)}
 .p2-cost-line{padding:8px 16px 0;font:var(--lt-type-caption);font-variant-numeric:tabular-nums;color:var(--lt-color-text-secondary)}
 .p2-cost-gke{cursor:help;color:var(--lt-color-text-secondary);text-decoration:underline;text-underline-offset:2px}
 .p2-cost-gke .material-symbols-outlined{font-size:16px;color:var(--lt-grey-400);font-variation-settings:'FILL' 1}
