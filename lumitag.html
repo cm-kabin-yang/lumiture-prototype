@@ -4402,7 +4402,7 @@ window.addEventListener('scroll',e=>{const m=document.querySelector('.p2-menu');
 const _p2DcHead=v10UpdDcHead;
 v10UpdDcHead=function(el,info){
   /* 11/02：用量類依據時拿掉 Direct cost 欄（value card 的直接成本照預留量計價，跟這裡的比例對不起來），只留 Share 與 Allocated；
-     各 value 預留／實際用量放 Share 的 tooltip（Kabin 11/02 同意） */
+     各 value 預留／實際用量放 Share 的 tooltip（Kabin 11/02 同意；11/30 拿掉，見下方 v10UpdDcCell） */
   el.classList.toggle('p2-usage',!!(info.basisKind||info.methodKind));
   if(!info.basisKind)return _p2DcHead(el,info);
 };
@@ -4413,8 +4413,8 @@ v10UpdDcCell=function(cell,n,info){
   if(!info.basisKind){if(w&&w.dataset.p2tip){delete w.dataset.tip;delete w.dataset.p2tip;w.removeAttribute('tabindex')}return _p2DcCell(cell,n,info)}
   if(!cell)return;cell.textContent='';
   const r=(info.reqUse||{})[n];
-  if(w&&n&&info.matched&&r&&(info.byRecip||{})[n]>0){w.dataset.tip=info.basisKind==='usage'?`${n} used CPU and memory worth ${v9fmt(r.use)}.`:info.basisKind==='c'?`${n} reserved CPU and memory worth ${v9fmt(r.req)} and used ${v9fmt(r.use)}. Empty capacity is split by used amounts.`:`${n} reserved CPU and memory worth ${v9fmt(r.req)} and used ${v9fmt(r.use)}. The larger one counts.`;w.dataset.p2tip='1';w.tabIndex=0} // 11/23 文案表 D3／D4（該列有分到錢才掛） // 11/03 顧問 Excel：比例用「資源量 × 單價」加總（weighted unit），不是把 CPU 與記憶體的量直接相加。⚠ 單價從哪來、disk／GPU／network 這期算不算，待 RD
-  else if(w&&w.dataset.p2tip){delete w.dataset.tip;delete w.dataset.p2tip;w.removeAttribute('tabindex')}
+  /* 11/30 Kabin：Share 欄的 hover 拿掉（D3／D4）。示意金額跟 Allocated 差好幾個量級、讀起來像錯字，「取較大的」規則下拉下方說明句已寫；會造成混淆、PRD 沒要求的 tooltip 不給 */
+  if(w&&w.dataset.p2tip){delete w.dataset.tip;delete w.dataset.p2tip;w.removeAttribute('tabindex')}
 };
 const p2HasGke=(cards,n)=>p2StatusOf(cards,n)==='ok'; // 11/20：改看有效 Kubernetes 條件
 /* 11/23 文案表：Step 2 的金額一律寫全額（USD 100,000.00），不用 v9fmt 的縮寫（只限 Phase 2 這張表） */
