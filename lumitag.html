@@ -2925,7 +2925,7 @@ function v9SyncAutoRows(el,recips,info,cid){
   const by=info.byRecip||{};
   /* P2 12/01 Kabin（RD 討論時提到）：Model A／B 時停用的 value 排到最下面，其餘照金額 */
   const dis=n=>{if(typeof p2StatusOf!=='function')return 0;const cards=v9ReadCards(cid);const c=cards.find(x=>x.el===el);const usage=c&&(c.basis||'spend')!=='spend'&&(!c.method||c.method==='prop');return usage&&p2StatusOf(cards,n)!=='ok'?1:0};
-  const order=recips.map((n,i)=>[n,i,dis(n)]).sort((a,b)=>a[2]-b[2]||(by[b[0]]||0)-(by[a[0]]||0)||a[1]-b[1]).map(x=>x[0]);
+  const order=recips.map((n,i)=>[n,i,dis(n)]).sort((a,b)=>a[2]-b[2]||(a[2]?a[0].localeCompare(b[0],'en',{sensitivity:'base'}):((by[b[0]]||0)-(by[a[0]]||0)||a[1]-b[1]))).map(x=>x[0]); // 12/01 晚 Kabin：停用的 value 之間依名稱字母升冪
   const wrap=el.querySelector('.ac-rows');const cur=[...wrap.querySelectorAll('.ac-row')].map(r=>r.dataset.name);
   const flash=el.dataset.flash;delete el.dataset.flash;
   if(!order.length){const msg=v9ValueNames(cid).length?'No value in this list. Use Add Value to add one back.':'Add a value card in Step 1 first. Its value shows up here.';if(wrap.textContent.trim()!==msg)wrap.innerHTML=`<div class="ac-rows-empty">${msg}</div>`;return}
