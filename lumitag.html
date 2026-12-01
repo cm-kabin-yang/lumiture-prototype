@@ -4305,7 +4305,7 @@ function p2Disabled(card,o){
   /* A9：帶 Go to Authorization 連結，tooltip 放不了連結 → 這則留在選單底部寫一次；停用選項的 tooltip 寫短版（設計端暫擬，11/23 Kabin 照推薦） */
   if(!S._p2Monitor)return {why:'Grant Cloud Monitoring read-only access to split by usage.',link:'Go to Authorization',tip:'Not available. Grant Cloud Monitoring read-only access first.',bottom:true};
   /* 12/01 跟 RD 討論後改：Model A／B 一律可選，不因 Step 1 沒有有效 Kubernetes 條件而停用。
-     選了之後按 Recalculate，後端回傳每個 value 能不能分；全部都不能分才出現錯誤（#12-14）。舊的停用做法只留給已不採用的對照情境 p2-non-k8s */
+     選了之後按 Recalculate，後端回傳每個 value 能不能分；全部都不能分才出現錯誤（12/01 重編後的 #12-13）。舊的停用做法只留給已不採用的對照情境 p2-non-k8s */
   const st=p2StepOneStatus(card);
   if(st!=='ok'&&S._p2DisableNoK8s)return {why:st==='and'?P2_WHY_AND:P2_WHY_NONE};
   if(S._p2NoRequest&&!o.noReq)return {why:"The workloads in this card don't have reserved CPU and memory (requests) set. Use Consumption Share instead.",tbd:true}; // ⚠ 設計端暫擬：觸發條件與文案 11/03 會議沒談到，維持待確認
@@ -4495,7 +4495,7 @@ v9UpdAll=function(cid){
         else if(lay==='b')e.innerHTML=`<span>No value below can get a share by ${label}.</span>`;
         else if(lay==='d')e.innerHTML=`<span>No value below can get a share by ${label}. ${lkE} to add a Kubernetes condition, or choose another option here.</span>`;
         else if(lay==='c'){e.classList.add('p2-err-alert');
-          e.innerHTML=`<span class="material-symbols-outlined" aria-hidden="true">error</span><div class="p2-err-alert-b"><div class="p2-err-alert-t">No value below can get a share by ${label}</div><div class="p2-err-alert-d">${(()=>{const s1=p2StepOneStatus(el);return s1==='none'?'None of your value cards has a Kubernetes condition. Add one in Step 1.':s1==='and'?'Your value cards combine Kubernetes with other conditions using AND. In Step 1, keep Kubernetes conditions in a group of their own.':'Each one needs a Kubernetes condition in Step 1.'})()}</div></div><div class="p2-err-alert-acts"><button type="button" class="btn btn-o" onclick="p2EditVc('${pf}')">Edit value cards</button><button type="button" class="p2-err-alert-tx" onclick="${swJs}">Switch to Spend</button></div>`}
+          e.innerHTML=`<span class="material-symbols-outlined" aria-hidden="true">error</span><div class="p2-err-alert-b"><div class="p2-err-alert-t">No value below can get a share by ${label}</div><div class="p2-err-alert-d">${'Each one needs a Kubernetes condition in Step 1.' /* 12/01 跟 RD 討論：後端只回哪個 value 無效、不分原因，說明句統一成一句 */}</div></div><div class="p2-err-alert-acts"><button type="button" class="btn btn-o" onclick="p2EditVc('${pf}')">Edit value cards</button><button type="button" class="p2-err-alert-tx" onclick="${swJs}">Switch to Spend</button></div>`}
         else e.innerHTML=`<span>No value below can get a share by ${label}. Each one needs a Kubernetes condition in Step 1.</span><span class="p2-emsg-acts">${lkE}${p2Link('Switch to Spend',swJs)}</span>`;
         if(lay)e.classList.add('is-'+lay);
         (lay==='c'&&sd?sd:head).after(e);bb?.setAttribute('aria-describedby',e.id);
