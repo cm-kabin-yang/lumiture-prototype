@@ -4182,8 +4182,8 @@ P2_BASIS.filter(o=>o.k!=='spend').forEach(o=>{
        沒分掉的錢（含從 Step 1 移進攤分池的 GKE 成本）留在 Untagged，不退回直接成本。
        11/23 文案表 F：Step 2 不再用橘色提示，改成權重表的 Not split yet 列（p2NsRow），這裡留空 */
     noWeight:()=>'',
-    pvNoWeight:amt=>S._p2OrgNoUsage?`${amt} stays Untagged. No container usage data has come in yet.`:`${amt} stays Untagged until usage data comes in.`, // G6／G5
-    pvPartial:amt=>{const n=S._p2MissDays;if(n&&!S._p2DayDetail)return `${amt} stays Untagged until usage data comes in.`; /* P2 11/27：不寫天數 */return n?`${amt} stays Untagged until usage data for ${n} day${n>1?'s':''} comes in.`:`${amt} couldn't be split and stays Untagged.`}, // G4
+    pvNoWeight:amt=>S._p2OrgNoUsage?`${amt} stays Untagged. No container usage data has come in yet.`:`${amt} stays Untagged until usage data or unit prices come in.`, // G6／G5（12/02 統一加 unit prices）
+    pvPartial:amt=>{const n=S._p2MissDays;if(n&&!S._p2DayDetail)return `${amt} stays Untagged until usage data or unit prices come in.`; /* P2 11/27：不寫天數 */return n?`${amt} stays Untagged until usage data for ${n} day${n>1?'s':''} comes in.`:`${amt} couldn't be split and stays Untagged.`}, // G4
     previewSplit:(amt,parts,where)=>`${amt} split across ${parts} by ${o.label} ${where}.`,
     basis:()=>'',
   };
@@ -4436,7 +4436,7 @@ function p2NsRow(info,allDis,label){
   if(allDis){name='Not split';tip=`${amt} stays Untagged while no value below can get a share by ${label}.`} // ⚠ 設計端暫擬：全部停用時的列名與 tooltip，文案表沒有
   else if(!S._p2DayDetail){name='Not split yet'; // P2 11/27 晨會：不寫出每天的細部資料（天數、日期），只留金額
     tip=S._p2OrgNoUsage?`${amt} stays Untagged. No container usage data has come in yet.` // F5
-      :`${amt} stays Untagged for now. Usage data or unit prices haven't come in yet. It's split when they do.`} // F3（11/27 改）
+      :`${amt} stays Untagged until usage data or unit prices come in.`} // F3（11/27 改；12/02 統一句型）
   else{const n=S._p2OrgNoUsage?30:(S._p2MissDays||30);name=`Not split yet (${n} day${n>1?'s':''})`; // 11/27 前的版本，Demo「已不採用」p2-miss-days-detail
     tip=S._p2OrgNoUsage?`${amt} stays Untagged. No container usage data has come in yet.` // F5
       :n<=3?`${amt} stays Untagged for now. Usage data or unit prices for ${p2MissDates(n)} haven't come in. It's split when they do.` // F3
@@ -4592,7 +4592,7 @@ v9RenderPreview=function(t,el){
   const vals=v9Ordered(t.values);const R=v9Compute(vals.map(v=>Object.assign({},v)),t.rows);
   const unsplit=R.cards.reduce((a,ci)=>a+((ci&&ci.basisKind)?ci.unallocated||0:0),0);
   const tr=el.querySelector('tr.ua');
-  if(tr&&unsplit>0.005&&Math.abs(R.untagged-unsplit)<0.01){tr.classList.add('p2-ua-temp');const ic=tr.querySelector('.li .material-symbols-outlined');if(ic)ic.textContent='schedule'}
+  if(tr&&unsplit>0.005&&Math.abs(R.untagged-unsplit)<0.01){tr.classList.add('p2-ua-temp');const ic=tr.querySelector('.li .material-symbols-outlined');if(ic){ic.textContent='schedule';ic.dataset.tip="Stays Untagged until usage data or unit prices come in. It's split automatically when they do.";ic.tabIndex=0;ic.setAttribute('aria-label',ic.dataset.tip);ic.style.cursor='help'}} // 12/01 晚 Kabin：時鐘 icon 補懸停說明（#05-8）
 };
 
 /* ---------- Phase 3 相容預覽（不開發）：分配方式 ---------- */
